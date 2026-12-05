@@ -8,7 +8,7 @@ Create an Atlas database user scoped to the application database and copy a TLS-
 
 ## 2. FastAPI on Railway
 
-Connect the GitHub repo and set the service **Root Directory** to `/services/backend`. Set **Config File** to `/services/backend/railway.toml` because the config-file path is repository-relative. The config uses the Dockerfile, runs baseline migration before starting the container, and checks `/api/v1/ready`. Uvicorn binds to `0.0.0.0` on the assigned `PORT`. The image runs as a non-root user.
+Create a Railway backend service for CLI deployments. GitHub Actions uploads `services/backend/` as the source root, so leave the service's **Root Directory** and config-file override blank. Railway reads `railway.toml` and the Dockerfile at the uploaded root. Its pre-deploy hook runs `python -m migrations` and must succeed before Railway starts the new release and checks `/api/v1/ready`. Uvicorn binds to `0.0.0.0` on the assigned `PORT`. The image runs as a non-root user.
 
 Set these Railway variables before deploying.
 
@@ -25,15 +25,25 @@ Generate a Railway domain or use a custom API domain. Check readiness through HT
 
 ## 3. Web app on Cloudflare Workers
 
-Connect the GitHub repo to a Workers Builds project. Set the root directory to `apps/web-app` and the deployed Worker name to the name in `wrangler.toml`. Rename the Worker for each fork. The config serves `dist/` using SPA fallback, including direct navigation to `/notes` and the Clerk routes.
+Set the Worker name in `apps/web-app/wrangler.toml` for your project. GitHub Actions builds the web app from `apps/web-app/` and Wrangler uploads `dist/` with SPA fallback. Attach your web domain and add it to Railway CORS, Clerk authorized parties, and the production Clerk domain settings. [Static asset SPA routing](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/)
 
-- Set `NODE_VERSION=24` and `SKIP_DEPENDENCY_INSTALL=1` in the Workers Builds environment when using the explicit install below.
-- Set the build-time `VITE_API_URL` to the HTTPS Railway API origin and `VITE_CLERK_PUBLISHABLE_KEY` to the matching production Clerk publishable key.
-- Set the build command to `corepack pnpm install --frozen-lockfile && corepack pnpm build`.
-- Set the deploy command to `corepack pnpm exec wrangler deploy`.
-- Build when `apps/web-app/**` or `packages/api-contract/**` changes. Attach your app domain and add it to Railway CORS, Clerk authorized parties, and the production Clerk domain settings.
+## 4. Enable CI-gated releases
 
-After the first deploy, verify the landing page readiness indicator, navigate directly to a protected route, and test email and Google sign-in with the production Clerk instance. [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) · [Static asset SPA routing](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/)
+In GitHub **Settings → Secrets and variables → Actions**, configure the production values below. Use a Railway project token scoped to your production environment and a Cloudflare token with Workers Scripts Edit access scoped to your account. Atlas and backend credentials stay in Railway. [Railway CLI deployment](https://docs.railway.com/cli/deploying) · [Cloudflare GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Variable | `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID`, `RAILWAY_SERVICE_ID` | IDs of the production Railway destination |
+| Variable | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
+| Variable | `VITE_API_URL`, `VITE_CLERK_PUBLISHABLE_KEY` | Public HTTPS API origin and matching Clerk publishable key |
+| Secret | `RAILWAY_TOKEN` | Production Railway project token |
+| Secret | `CLOUDFLARE_API_TOKEN` | Cloudflare Workers deployment token |
+
+Disable direct GitHub autodeploys in Railway and Cloudflare if those integrations are connected. Set the repository variable `STARTER_DEPLOY_PRODUCTION` to `true` after configuring both hosts. The next push to `main` runs the release after the web, API, and Expo CI jobs pass. Pull requests run CI, including the migration rehearsal, with a disposable MongoDB database.
+
+GitHub Actions validates the production web build before uploading the backend. Railway applies the production migrations and health-checks the new release. GitHub Actions publishes the web assets only after Railway confirms that deployment succeeded and the configured API URL responds to readiness. If the Railway release fails, inspect its pre-deploy and deployment logs for the commit shown in the Actions run.
+
+Register new migrations in `services/backend/migrations/__main__.py`. Make each migration safe to retry after a partial failure and compatible with the currently live release. For a local rehearsal, run `make build-api && make check-migrations`. The rehearsal runs Railway's configured hook twice from the production image and checks the baseline user uniqueness index. After the first release, verify the landing page readiness indicator and try email and Google sign-in with your production Clerk instance.
 
 ## Mobile projects
 

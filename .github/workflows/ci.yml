@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   web-and-api:
@@ -37,6 +37,8 @@ jobs:
           git diff --exit-code -- packages/api-contract/schema.d.ts apps/web-app/src/routeTree.gen.ts
       - name: Build web and API image
         run: make build
+      - name: Rehearse the Railway migration hook
+        run: make check-migrations
       - name: Check Cloudflare assets
         working-directory: apps/web-app
         run: corepack pnpm deploy:check
@@ -58,3 +60,78 @@ jobs:
         run: make mobile-setup
       - name: Type-check and export native bundles
         run: make mobile-check mobile-build
+
+  deploy:
+    name: Deploy production
+    needs: [web-and-api, mobile]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.STARTER_DEPLOY_PRODUCTION == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+      RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+      RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
+      VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Validate release configuration
+        env:
+          HAS_RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN != '' }}
+          HAS_CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          : "${RAILWAY_PROJECT_ID:?Set the RAILWAY_PROJECT_ID repository variable}"
+          : "${RAILWAY_ENVIRONMENT_ID:?Set the RAILWAY_ENVIRONMENT_ID repository variable}"
+          : "${RAILWAY_SERVICE_ID:?Set the RAILWAY_SERVICE_ID repository variable}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set the CLOUDFLARE_ACCOUNT_ID repository variable}"
+          : "${VITE_CLERK_PUBLISHABLE_KEY:?Set the VITE_CLERK_PUBLISHABLE_KEY repository variable}"
+          if [[ "$VITE_API_URL" != https://* || "$HAS_RAILWAY_TOKEN" != true || "$HAS_CLOUDFLARE_TOKEN" != true ]]; then
+            echo "::error::Set an HTTPS VITE_API_URL and both deployment token secrets."
+            exit 1
+          fi
+      - name: Build and validate production web assets
+        working-directory: apps/web-app
+        run: |
+          corepack pnpm install --frozen-lockfile
+          corepack pnpm build
+          corepack pnpm deploy:check
+      - name: Install Railway CLI
+        run: |
+          archive="$RUNNER_TEMP/railway.tar.gz"
+          curl --fail --location --silent --show-error --retry 3 --max-time 120 --output "$archive" \
+            https://github.com/railwayapp/cli/releases/download/v5.77.2/railway-v5.77.2-x86_64-unknown-linux-gnu.tar.gz
+          printf '%s  %s\n' fbdab5a3e7158b8fd545693c180dcd6a8b212c65fcd994061a045617d7f68adf "$archive" \
+            | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" railway
+      - name: Migrate and deploy the backend on Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          current_sha=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [[ "$GITHUB_SHA" != "$current_sha" ]]; then
+            echo "::error::This commit is no longer the tip of main."
+            exit 1
+          fi
+          "$RUNNER_TEMP/railway" up services/backend --path-as-root \
+            --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
+            --service "$RAILWAY_SERVICE_ID" --message "GitHub Actions $GITHUB_SHA" --ci --json \
+            | tee "$RUNNER_TEMP/railway-deploy.ndjson"
+          if ! jq -se 'last.status == "success"' "$RUNNER_TEMP/railway-deploy.ndjson" >/dev/null; then
+            echo "::error::Railway did not confirm a successful deployment."
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 10 --retry 3 --retry-all-errors \
+            "${VITE_API_URL%/}/api/v1/ready"
+      - name: Publish web assets to Cloudflare
+        working-directory: apps/web-app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: corepack pnpm exec wrangler deploy

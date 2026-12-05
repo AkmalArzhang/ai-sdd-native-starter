@@ -61,7 +61,8 @@ Set the API URL in `apps/mobile-app/.env` before starting Expo. Use `http://127.
 | `make generate-api` | Regenerate the shared contract from FastAPI OpenAPI |
 | `make check` | Run lint, type checks, and tests |
 | `make build` | Build the production web assets and backend Docker image |
-| `make migrate` | Apply the versioned baseline against the configured MongoDB database |
+| `make migrate` | Apply versioned migrations against the configured MongoDB database |
+| `make check-migrations` | Rehearse the Railway migration hook in the locally built API image |
 | `make mobile-check`, `make mobile-build` | Type-check Expo and export iOS and Android JavaScript bundles |
 
 ## Extending the starter
@@ -71,4 +72,4 @@ Set the API URL in `apps/mobile-app/.env` before starting Expo. Use `http://127.
 - For API changes, edit the Python request and response models, then run `make generate-api`. For web routes, edit `apps/web-app/src/routes/`, then run `make typecheck`. Commit both generated files. CI checks for drift.
 - Add a versioned migration for persistent schema changes and run it before deploying code that depends on it. The baseline creates the initial collections and indexes. Development initializes indexes on startup.
 
-See the [deployment guide](docs/deployment.md) for Cloudflare Workers Static Assets, Railway, and MongoDB Atlas. Use **Use this template** on GitHub to start a fresh project history, or fork when you want to retain the starter's history and relationship.
+See the [deployment guide](docs/deployment.md) to enable CI-gated releases to Railway and Cloudflare with MongoDB Atlas. Use **Use this template** on GitHub to start a fresh project history, or fork when you want to retain the starter's history and relationship.

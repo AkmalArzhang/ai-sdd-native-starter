@@ -3,7 +3,7 @@ builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
 
 [deploy]
-preDeployCommand = ["/app/.venv/bin/python -m migrations.v001_baseline"]
+preDeployCommand = ["/app/.venv/bin/python -m migrations"]
 healthcheckPath = "/api/v1/ready"
 healthcheckTimeout = 60
 restartPolicyType = "ON_FAILURE"

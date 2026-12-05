@@ -4,7 +4,7 @@ BACKEND := services/backend
 WEB := apps/web-app
 MOBILE := apps/mobile-app
 
-.PHONY: setup dev db migrate test lint format typecheck generate-api check build build-web build-api mobile-setup mobile-dev mobile-check mobile-build
+.PHONY: setup dev db migrate check-migrations test lint format typecheck generate-api check build build-web build-api mobile-setup mobile-dev mobile-check mobile-build
 
 setup:
 	@test -f $(BACKEND)/.env || cp $(BACKEND)/.env.example $(BACKEND)/.env
@@ -19,7 +19,10 @@ db:
 	docker compose up -d --wait mongo
 
 migrate:
-	cd $(BACKEND) && uv run --frozen python -m migrations.v001_baseline
+	cd $(BACKEND) && uv run --frozen python -m migrations
+
+check-migrations: db
+	cd $(BACKEND) && uv run --frozen python -m scripts.check_migrations
 
 test:
 	@if [ -z "$${TEST_MONGODB_URI:-}" ]; then $(MAKE) db; fi
