@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --background: #f8f9f4;
+  --foreground: #151d16;
+  --card: #fff;
+  --muted: #eef1e9;
+  --muted-foreground: #526154;
+  --border: #dbe2d7;
+  --accent: #e8efe3;
+  --primary: #215a3e;
+  --primary-foreground: #fff;
+  --ring: #3c7958;
+  --destructive: #a52228;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #131a15;
+  --foreground: #edf3e9;
+  --card: #1b251d;
+  --muted: #202c23;
+  --muted-foreground: #b2c2b5;
+  --border: #3b4a3e;
+  --accent: #29382d;
+  --primary: #a0d9ab;
+  --primary-foreground: #132e1e;
+  --ring: #a0d9ab;
+  --destructive: #ff9a9a;
+}
+
+@layer base {
+  body {
+    @apply m-0 min-w-72 bg-background font-sans text-foreground antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-3 outline-ring;
+  }
+}
+
+.dot-grid {
+  background-image: radial-gradient(var(--border) 0.9px, transparent 0.9px);
+  background-size: 18px 18px;
+}

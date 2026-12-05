@@ -1,0 +1,37 @@
+[project]
+name = "ai-native-starter-api"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "beanie>=2",
+    "clerk-backend-api>=4",
+    "fastapi>=0.128",
+    "httpx",
+    "pydantic>=2.12",
+    "pydantic-ai-slim[anthropic,google,openai]>=1.58",
+    "pydantic-settings>=2.12",
+    "pymongo>=4.15",
+    "svix>=1.82",
+    "uvicorn[standard]>=0.40",
+]
+
+[dependency-groups]
+dev = ["cryptography", "pyjwt", "pyright[nodejs]", "pytest", "pytest-asyncio", "ruff"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "RUF"]
+
+[tool.pyright]
+include = ["app", "migrations", "scripts", "tests"]
+typeCheckingMode = "standard"
+pythonVersion = "3.12"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]

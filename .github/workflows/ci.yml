@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-and-api:
+    name: Web and API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: 0.13.9
+          enable-cache: true
+          cache-dependency-glob: services/backend/uv.lock
+      - name: Install locked dependencies
+        run: make setup
+      - name: Lint, type-check, and test
+        run: make check
+      - name: Check generated API and routes
+        run: |
+          make generate-api
+          git diff --exit-code -- packages/api-contract/schema.d.ts apps/web-app/src/routeTree.gen.ts
+      - name: Build web and API image
+        run: make build
+      - name: Check Cloudflare assets
+        working-directory: apps/web-app
+        run: corepack pnpm deploy:check
+        env:
+          WRANGLER_SEND_METRICS: "false"
+
+  mobile:
+    name: Expo Android and iOS
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install locked mobile dependencies
+        run: make mobile-setup
+      - name: Type-check and export native bundles
+        run: make mobile-check mobile-build
