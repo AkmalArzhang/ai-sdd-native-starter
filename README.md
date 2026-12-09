@@ -12,7 +12,9 @@ services/
   backend/               FastAPI, Beanie, async PyMongo, Clerk, Pydantic AI
 packages/
   api-contract/          Generated TypeScript contract shared by both apps
-specs/                   Feature specifications and implementation plans
+openspec/
+  specs/                 Current behavior by capability
+  changes/               Proposed changes and completed change archives
 ```
 
 Add deployable interfaces under `apps/` and backend services under `services/` as they are needed. Keep dependencies and lockfiles owned by each app or service. Add a package under `packages/` when multiple consumers need to share code or a contract.
@@ -67,7 +69,18 @@ Set the API URL in `apps/mobile-app/.env` before starting Expo. Use `http://127.
 
 ## Extending the starter
 
-- Read [AGENTS.md](AGENTS.md), the [engineering constitution](.specify/memory/constitution.md), and the [starter specification](specs/001-starter/spec.md). Run `$speckit-specify`, `$speckit-plan`, `$speckit-tasks`, and `$speckit-implement` with the bundled Codex skills to develop a new feature.
+Read [AGENTS.md](AGENTS.md) and the relevant [OpenSpec spec](openspec/specs/) before significant changes. Install the CLI to use the bundled Codex skills.
+
+```sh
+npm install -g @fission-ai/openspec@2.3.0
+```
+
+1. Run `$openspec-propose` in Codex with the change you want, then review the proposal and requirements.
+2. Run `$openspec-apply-change` to implement the tasks and verify the result.
+3. Run `$openspec-archive-change` to update the specs and archive the completed change.
+
+Run `openspec validate --all --strict` to check the Markdown specs and active changes.
+
 - Keep HTTP entry points in `services/backend/app/routers/`. Keep Beanie documents in `models/`, public schemas in `schemas/`, and multi-step behavior in `services/`. The private-notes routes demonstrate per-user scoping and cursor pagination.
 - For API changes, edit the Python request and response models, then run `make generate-api`. For web routes, edit `apps/web-app/src/routes/`, then run `make typecheck`. Commit both generated files. CI checks for drift.
 - Add a versioned migration for persistent schema changes and run it before deploying code that depends on it. The baseline creates the initial collections and indexes. Development initializes indexes on startup.

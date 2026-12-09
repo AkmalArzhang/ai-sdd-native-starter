@@ -1,0 +1,15 @@
+schema: spec-driven
+
+context: |
+  Read AGENTS.md for project conventions and verification commands.
+  Keep planning artifacts proportional to the change.
+
+rules:
+  proposal:
+    - State the reason for the change and the intended outcome.
+  design:
+    - Record decisions and trade-offs that affect implementation.
+  specs:
+    - Give each new capability a short Purpose.
+  tasks:
+    - Use short, verifiable steps.
