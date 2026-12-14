@@ -21,7 +21,15 @@ Add deployable interfaces under `apps/` and backend services under `services/` a
 
 ## Quick start
 
-Install Python 3.12, [uv](https://docs.astral.sh/uv/getting-started/installation/), Node 24 with Corepack, Docker Compose v2, Bash, and Make.
+Install Python 3.12, [uv](https://docs.astral.sh/uv/getting-started/installation/), Node 26 LTS, Docker Compose v2, Bash, and Make.
+
+Install pnpm once for your Node installation. Run this from the repository root to use the version pinned in the web app. Both apps currently use the same version.
+
+```sh
+npm install --global "$(node -p "require('./apps/web-app/package.json').packageManager")"
+```
+
+Start the web app and API from the repository root.
 
 ```sh
 make setup

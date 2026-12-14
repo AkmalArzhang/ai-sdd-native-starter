@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-PNPM ?= corepack pnpm
+PNPM ?= pnpm
 BACKEND := services/backend
 WEB := apps/web-app
 MOBILE := apps/mobile-app
